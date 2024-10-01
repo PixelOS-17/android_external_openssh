@@ -2184,6 +2184,6 @@
 /* Android paths, set by the Makefile on other platforms. */
 #define SSHDIR "/data/ssh"
 #define _PATH_PRIVSEP_CHROOT_DIR SSHDIR "/empty"
-#define _PATH_SSH_PROGRAM "/system/bin/ssh"
-#define _PATH_SSHD_SESSION "/system/bin/sshd-session"
-#define _PATH_SSHD_AUTH "/system/bin/sshd-auth"
+#define _PATH_SSH_PROGRAM "/product/bin/ssh"
+#define _PATH_SSHD_SESSION "/product/bin/sshd-session"
+#define _PATH_SSHD_AUTH "/product/bin/sshd-auth"
