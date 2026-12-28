@@ -219,8 +219,14 @@ verify_host_key_dns(const char *hostname, struct sockaddr *address,
 		return -1;
 	}
 
+#if !defined(ANDROID)
 	result = getrrsetbyname(hostname, DNS_RDATACLASS_IN,
 	    DNS_RDATATYPE_SSHFP, 0, &fingerprints);
+#else
+	/* unsupported in Android. */
+	result = -1;
+#endif
+
 	if (result) {
 		verbose("DNS lookup error: %s", dns_result_totext(result));
 		return -1;
@@ -285,7 +291,9 @@ verify_host_key_dns(const char *hostname, struct sockaddr *address,
 		free(hostkey_digest); /* from sshkey_fingerprint_raw() */
 	}
 
+#if !defined(ANDROID)
 	freerrset(fingerprints);
+#endif
 
 	/* If any fingerprint failed to validate, return failure. */
 	if (*flags & DNS_VERIFY_FAILED)

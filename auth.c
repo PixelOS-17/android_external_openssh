@@ -473,6 +473,15 @@ getpwnamallow(struct ssh *ssh, const char *user)
 	struct connection_info *ci;
 	u_int i;
 
+#if defined(ANDROID)
+	// Android has a fixed set of users. Any incoming user that we can't
+	// identify should be authenticated as the shell user.
+	if (strcmp(user, "root") && strcmp(user, "shell")) {
+		logit("Login name %.100s forced to shell", user);
+		user = "shell";
+	}
+#endif
+
 	if ((pw = getpwnam(user)) != NULL)
 		pw = pwcopy(pw);
 
