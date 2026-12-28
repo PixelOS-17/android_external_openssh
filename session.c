@@ -1658,6 +1658,10 @@ do_child(struct ssh *ssh, Session *s, const char *command)
 
 		/* Execute the shell. */
 		argv[0] = argv0;
+#if defined(ANDROID)
+		// There is no /etc/profile, and a login bash skips its bashrc.
+		argv[0] = argv0 + 1;
+#endif
 		argv[1] = NULL;
 		execve(shell, argv, env);
 

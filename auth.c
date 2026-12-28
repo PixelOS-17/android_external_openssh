@@ -485,6 +485,14 @@ getpwnamallow(struct ssh *ssh, const char *user)
 	if ((pw = getpwnam(user)) != NULL)
 		pw = pwcopy(pw);
 
+#if defined(ANDROID)
+	// Log in to bash when it is installed, else to the system shell.
+	if (pw != NULL && access("/system_ext/bin/bash", X_OK) == 0) {
+		free(pw->pw_shell);
+		pw->pw_shell = xstrdup("/system_ext/bin/bash");
+	}
+#endif
+
 	ci = server_get_connection_info(ssh, 1, options.use_dns);
 	ci->user = user;
 	ci->user_invalid = pw == NULL;

@@ -10,7 +10,8 @@ RSA_KEY=/data/ssh/ssh_host_rsa_key
 RSA_PUB_KEY=/data/ssh/ssh_host_rsa_key.pub
 ED25519_KEY=/data/ssh/ssh_host_ed25519_key
 ED25519_PUB_KEY=/data/ssh/ssh_host_ed25519_key.pub
-AUTHORIZED_KEYS=/data/ssh/authorized_keys
+AUTHORIZED_KEYS=/data/ssh/keys/authorized_keys
+OLD_AUTHORIZED_KEYS=/data/ssh/authorized_keys
 
 if [ ! -f $ECDSA_KEY ]; then
     /product/bin/ssh-keygen -t ecdsa -f $ECDSA_KEY -N ""
@@ -28,6 +29,19 @@ if [ ! -f $ED25519_KEY ]; then
     /product/bin/ssh-keygen -t ed25519 -f $ED25519_KEY -N ""
     chmod 600 /$ED25519_KEY
     chmod 644 $ED25519_PUB_KEY
+fi
+
+# Settings keeps the authorized keys in a folder of its own. Move keys from the
+# old place there and leave a link behind.
+if [[ -f $OLD_AUTHORIZED_KEYS && ! -L $OLD_AUTHORIZED_KEYS ]]; then
+    [ -f $AUTHORIZED_KEYS ] && chown root $AUTHORIZED_KEYS
+    cat $OLD_AUTHORIZED_KEYS >> $AUTHORIZED_KEYS && rm $OLD_AUTHORIZED_KEYS
+fi
+[ -L $OLD_AUTHORIZED_KEYS ] || ln -s $AUTHORIZED_KEYS $OLD_AUTHORIZED_KEYS
+
+if [ -f $AUTHORIZED_KEYS ]; then
+    chmod 644 $AUTHORIZED_KEYS
+    chown system $AUTHORIZED_KEYS
 fi
 
 

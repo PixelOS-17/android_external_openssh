@@ -182,6 +182,11 @@
 #endif
 
 /* chroot directory for unprivileged user when UsePrivilegeSeparation=yes */
+#ifdef ANDROID
+/* Exists while root logins are allowed in Settings */
+#define _PATH_ANDROID_ROOT_LOGIN	"/data/ssh/keys/root_login"
+#endif
+
 #ifndef _PATH_PRIVSEP_CHROOT_DIR
 #define _PATH_PRIVSEP_CHROOT_DIR	"/var/empty"
 #endif

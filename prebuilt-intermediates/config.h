@@ -1911,7 +1911,7 @@
 /* #undef PASSWD_NEEDS_USERNAME */
 
 /* System dirs owned by bin (uid 2) */
-/* #undef PLATFORM_SYS_DIR_UID */
+#define PLATFORM_SYS_DIR_UID 1000
 
 /* need inet in pledge for setsockopt IP_TOS */
 #define PLEDGE_EXTRA_INET /**/

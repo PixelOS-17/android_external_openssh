@@ -33,6 +33,10 @@
 #include <sys/time.h>
 #include <sys/queue.h>
 #include <sys/wait.h>
+#if defined(ANDROID)
+#include <net/if.h>
+#include <netinet/in.h>
+#endif
 #include <sys/utsname.h>
 
 #include <errno.h>
@@ -941,6 +945,101 @@ server_listen(void)
 		fatal("Cannot bind any address.");
 }
 
+#if defined(ANDROID)
+/*
+ * Only let connections in over Wi-Fi, a Wi-Fi hotspot, Ethernet or a VPN. This
+ * looks at where the packets arrived and not at the address they were sent to,
+ * to keep out the mobile network. Apps on the phone itself are refused too.
+ * Settings has the same list in SshAccess.java.
+ */
+static int
+android_connection_allowed(int fd, const struct sockaddr_storage *from,
+    socklen_t fromlen)
+{
+	static const char *const allowed[] = {
+		"wlan", "swlan", "ap_br_", "eth", "tun", NULL
+	};
+	const int family = from->ss_family;
+	const int level = family == AF_INET6 ? IPPROTO_IPV6 : IPPROTO_IP;
+	struct sockaddr_storage self = *from;
+	union {
+		struct cmsghdr align;
+		char buf[512];
+	} control;
+	struct msghdr msg;
+	struct cmsghdr *cmsg;
+	struct in_pktinfo info4;
+	struct in6_pktinfo info6;
+	char name[IF_NAMESIZE];
+	socklen_t len = sizeof(control);
+	u_int i, ifindex = 0;
+	int s, ret, on = 1;
+
+	/*
+	 * Connections to one of the phone's own addresses look like they came
+	 * from the network of that address. Only an address that belongs to
+	 * the phone can be bound to.
+	 */
+	if (family == AF_INET6)
+		((struct sockaddr_in6 *)&self)->sin6_port = 0;
+	else
+		((struct sockaddr_in *)&self)->sin_port = 0;
+	if ((s = socket(family, SOCK_STREAM, 0)) == -1) {
+		error_f("socket: %s", strerror(errno));
+		return 0;
+	}
+	ret = bind(s, (struct sockaddr *)&self, fromlen);
+	if (ret == 0 || errno != EADDRNOTAVAIL) {
+		if (ret == 0)
+			logit("Refused a connection from the phone itself");
+		else
+			error_f("bind: %s", strerror(errno));
+		close(s);
+		return 0;
+	}
+	close(s);
+
+	if (setsockopt(fd, level, family == AF_INET6 ? IPV6_RECVPKTINFO :
+	    IP_PKTINFO, &on, sizeof(on)) == -1 ||
+	    getsockopt(fd, level, family == AF_INET6 ? IPV6_2292PKTOPTIONS :
+	    IP_PKTOPTIONS, &control, &len) == -1) {
+		error_f("packet info: %s", strerror(errno));
+		return 0;
+	}
+	memset(&msg, 0, sizeof(msg));
+	msg.msg_control = &control;
+	msg.msg_controllen = len;
+	for (cmsg = CMSG_FIRSTHDR(&msg); cmsg != NULL;
+	    cmsg = CMSG_NXTHDR(&msg, cmsg)) {
+		if (cmsg->cmsg_level == IPPROTO_IP &&
+		    cmsg->cmsg_type == IP_PKTINFO &&
+		    cmsg->cmsg_len >= CMSG_LEN(sizeof(info4))) {
+			memcpy(&info4, CMSG_DATA(cmsg), sizeof(info4));
+			ifindex = info4.ipi_ifindex;
+		} else if (cmsg->cmsg_level == IPPROTO_IPV6 &&
+		    cmsg->cmsg_type == IPV6_PKTINFO &&
+		    cmsg->cmsg_len >= CMSG_LEN(sizeof(info6))) {
+			memcpy(&info6, CMSG_DATA(cmsg), sizeof(info6));
+			ifindex = info6.ipi6_ifindex;
+		}
+	}
+	on = 0;
+	(void)setsockopt(fd, level, family == AF_INET6 ? IPV6_RECVPKTINFO :
+	    IP_PKTINFO, &on, sizeof(on));
+
+	if (ifindex == 0 || if_indextoname(ifindex, name) == NULL) {
+		error_f("unknown network interface %u", ifindex);
+		return 0;
+	}
+	for (i = 0; allowed[i] != NULL; i++) {
+		if (strncmp(name, allowed[i], strlen(allowed[i])) == 0)
+			return 1;
+	}
+	logit("Refused a connection over %s", name);
+	return 0;
+}
+#endif
+
 /*
  * The main TCP accept loop. Note that, for the non-debug case, returns
  * from this function are in a forked subprocess.
@@ -1180,6 +1279,13 @@ server_accept_loop(int *sock_in, int *sock_out, int *newsock, int *config_s,
 				close(*newsock);
 				continue;
 			}
+#if defined(ANDROID)
+			if (!android_connection_allowed(*newsock, &from,
+			    fromlen)) {
+				close(*newsock);
+				continue;
+			}
+#endif
 			if (socketpair(AF_UNIX,
 			    SOCK_STREAM, 0, config_s) == -1) {
 				error("reexec socketpair: %s",

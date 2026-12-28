@@ -3,11 +3,13 @@ Port 2222
 HostKey /data/ssh/ssh_host_ed25519_key
 HostKey /data/ssh/ssh_host_ecdsa_key
 HostKey /data/ssh/ssh_host_rsa_key
-AuthorizedKeysFile /data/ssh/authorized_keys
+AuthorizedKeysFile /data/ssh/keys/authorized_keys
+# sshd allows keys for root while root login is on in Settings
+PermitRootLogin no
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 
-Subsystem sftp internal-sftp
+Subsystem sftp /product/bin/sftp-server
 
 KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,curve25519-sha256,curve25519-sha256@libssh.org
 Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes128-gcm@openssh.com,aes256-ctr
@@ -16,6 +18,6 @@ RequiredRSASize 2048
 # Compression weakens the encryption
 Compression no
 
-LoginGraceTime 10
+LoginGraceTime 30
 MaxAuthTries 2
 MaxStartups 10:30:60

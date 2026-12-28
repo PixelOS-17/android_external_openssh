@@ -297,6 +297,7 @@ cc_binary {
         "libssh",
     ],
     required: [
+        "sftp-server",
         "sshd-auth",
         "sshd-session",
     ],
@@ -402,6 +403,17 @@ cc_binary {
         "libcutils",
         "libssh",
     ],
+}
+
+cc_binary {
+    name: "sftp-server",
+    defaults: ["ssh_defaults"],
+    srcs: [
+        "sftp-common.c",
+        "sftp-server-main.c",
+        "sftp-server.c",
+    ],
+    shared_libs: ["libssh"],
 }
 
 cc_binary {
